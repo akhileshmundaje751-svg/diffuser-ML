@@ -1,0 +1,8 @@
+
+streamlit
+CoolProp
+numpy
+pandas
+scikit-learn
+joblib
+matplotlib
