@@ -4,7 +4,6 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
-import matplotlib.pyplot as plt
 
 from CoolProp.CoolProp import PropsSI
 
@@ -29,15 +28,14 @@ FEATURES = [
     "Mass_Flow_Rate_kg_s"
 ]
 
+# Random Forest removed
 MODELS = [
     "Decision_Tree",
-    "Random_Forest",
     "ANN"
 ]
 
 MODEL_LABELS = {
     "Decision_Tree": "Decision Tree",
-    "Random_Forest": "Random Forest",
     "ANN": "Artificial Neural Network"
 }
 
@@ -80,7 +78,15 @@ def load_dataset():
 
 @st.cache_data
 def load_evaluation():
-    return pd.read_csv("model_comparison.csv")
+
+    evaluation_df = pd.read_csv("model_comparison.csv")
+
+    # Keep only Decision Tree and ANN
+    evaluation_df = evaluation_df[
+        evaluation_df["Model"].isin(MODELS)
+    ].copy()
+
+    return evaluation_df
 
 
 # ==========================================
@@ -146,7 +152,7 @@ st.markdown(
 
 st.caption(
     "Water/steam diffuser | CoolProp | "
-    "Decision Tree | Random Forest | ANN"
+    "Decision Tree | ANN"
 )
 
 st.divider()
@@ -295,6 +301,10 @@ with tab1:
 
             st.divider()
 
+            # ==================================
+            # ML PREDICTIONS
+            # ==================================
+
             st.subheader("Machine Learning Predictions")
 
             results = []
@@ -359,20 +369,15 @@ with tab1:
 
             st.divider()
 
+            # ==================================
+            # ACTUAL VS PREDICTED CHARTS
+            # ==================================
+
             st.subheader("Actual vs Predicted")
 
-            chart_data = results_df.pivot(
-                index="Model",
-                columns="Output",
-                values="Predicted"
-            )
-
-            chart_data["Actual V2"] = actual["V2_m_s"]
-            chart_data["Actual D2"] = actual["D2_m"]
-
             st.write(
-                "Compare the predicted values from all three "
-                "models against the thermodynamic reference."
+                "Compare the Decision Tree and ANN predictions "
+                "against the thermodynamic reference values."
             )
 
             velocity_chart = pd.DataFrame({
@@ -382,17 +387,14 @@ with tab1:
                         "Output == 'V2_m_s' and Model == 'Decision Tree'"
                     )["Predicted"].iloc[0]
                 ],
-                "Random Forest": [
-                    results_df.query(
-                        "Output == 'V2_m_s' and Model == 'Random Forest'"
-                    )["Predicted"].iloc[0]
-                ],
                 "ANN": [
                     results_df.query(
                         "Output == 'V2_m_s' and Model == 'Artificial Neural Network'"
                     )["Predicted"].iloc[0]
                 ]
             }, index=["Outlet Velocity"])
+
+            st.markdown("#### Outlet Velocity")
 
             st.bar_chart(velocity_chart.T)
 
@@ -403,11 +405,6 @@ with tab1:
                         "Output == 'D2_m' and Model == 'Decision Tree'"
                     )["Predicted"].iloc[0]
                 ],
-                "Random Forest": [
-                    results_df.query(
-                        "Output == 'D2_m' and Model == 'Random Forest'"
-                    )["Predicted"].iloc[0]
-                ],
                 "ANN": [
                     results_df.query(
                         "Output == 'D2_m' and Model == 'Artificial Neural Network'"
@@ -415,9 +412,17 @@ with tab1:
                 ]
             }, index=["Outlet Diameter"])
 
+            st.markdown("#### Outlet Diameter")
+
             st.bar_chart(diameter_chart.T)
 
-            csv = results_df.to_csv(index=False).encode("utf-8")
+            # ==================================
+            # DOWNLOAD REPORT
+            # ==================================
+
+            csv = results_df.to_csv(
+                index=False
+            ).encode("utf-8")
 
             st.download_button(
                 "Download Prediction Report",
@@ -455,15 +460,21 @@ with tab2:
 
         evaluation_df = load_evaluation()
 
-        st.dataframe(
-            evaluation_df.style.format({
-                "MAE": "{:.6f}",
-                "RMSE": "{:.6f}",
-                "R2_Score": "{:.6f}"
-            }),
-            use_container_width=True,
-            hide_index=True
-        )
+        if evaluation_df.empty:
+            st.warning(
+                "No Decision Tree or ANN evaluation records were found."
+            )
+        else:
+
+            st.dataframe(
+                evaluation_df.style.format({
+                    "MAE": "{:.6f}",
+                    "RMSE": "{:.6f}",
+                    "R2_Score": "{:.6f}"
+                }),
+                use_container_width=True,
+                hide_index=True
+            )
 
         st.divider()
 
@@ -486,6 +497,10 @@ with tab2:
                     graph_path,
                     use_container_width=True
                 )
+            else:
+                st.warning(
+                    f"Graph not found: {graph_path}"
+                )
 
         st.divider()
 
@@ -507,6 +522,10 @@ with tab2:
                 st.image(
                     graph_path,
                     use_container_width=True
+                )
+            else:
+                st.warning(
+                    f"Graph not found: {graph_path}"
                 )
 
     except Exception as error:
